@@ -12,7 +12,7 @@ RUN apt-get update && apt-get upgrade -y && \
 WORKDIR /work
 
 # Clone repositories
-RUN git clone --depth 1 --branch v4.2.0 https://gitlab.com/AOMediaCodec/SVT-AV1
+RUN git clone --depth 1 --branch v4.3.1 https://github.com/AOMediaCodec/SVT-AV1.git
 RUN git clone --depth 1 --branch n9.0.2 https://github.com/FFmpeg/FFmpeg ffmpeg
 
 WORKDIR /work/SVT-AV1/Build
