@@ -1,13 +1,22 @@
 FROM ubuntu:26.04 AS builder
+ARG APT_REPO_HOST=http://archive.ubuntu.com/ubuntu/
+ARG APT_PORTS_REPO_HOST=http://ports.ubuntu.com/ubuntu-ports/
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get upgrade -y && \
-    apt-get install --no-install-recommends -y \
-            ca-certificates \
-            build-essential \
-            git cmake nasm mercurial \
-            pkg-config openssl libssl-dev \
-            libx265-dev libx264-dev libpng-dev libfreetype6-dev libdav1d-dev &&\
-    rm -fr /var/lib/apt/lists/*
+RUN sed -i "s;http://archive.ubuntu.com/ubuntu/;${APT_REPO_HOST};g; s;http://ports.ubuntu.com/ubuntu-ports/;${APT_PORTS_REPO_HOST};g" /etc/apt/sources.list.d/ubuntu.sources && \
+    printf 'Acquire::Retries "5";\nAcquire::By-Hash "yes";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80-retries
+RUN for i in 1 2 3; do \
+      rm -rf /var/lib/apt/lists/* && \
+      apt-get update && apt-get upgrade -y && \
+      apt-get install --no-install-recommends -y \
+              ca-certificates \
+              build-essential \
+              git cmake nasm mercurial \
+              pkg-config openssl libssl-dev \
+              libx265-dev libx264-dev libpng-dev libfreetype6-dev libdav1d-dev && \
+      rm -rf /var/lib/apt/lists/* && break; \
+      [ "$i" -eq 3 ] && exit 1; \
+      echo "apt attempt $i failed, retrying in 10s..." >&2; sleep 10; \
+    done
 
 WORKDIR /work
 
@@ -68,13 +77,23 @@ RUN git clone --depth 1 --branch "${BENTO4_VERSION}" https://github.com/axiomati
     strip /opt/cvision/bin/mp4dump /opt/cvision/bin/mp4info
 
 FROM ubuntu:26.04 AS encoder
+ARG APT_REPO_HOST=http://archive.ubuntu.com/ubuntu/
+ARG APT_PORTS_REPO_HOST=http://ports.ubuntu.com/ubuntu-ports/
+ENV DEBIAN_FRONTEND=noninteractive
+RUN sed -i "s;http://archive.ubuntu.com/ubuntu/;${APT_REPO_HOST};g; s;http://ports.ubuntu.com/ubuntu-ports/;${APT_PORTS_REPO_HOST};g" /etc/apt/sources.list.d/ubuntu.sources && \
+    printf 'Acquire::Retries "5";\nAcquire::By-Hash "yes";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80-retries
 # Use Ubuntu's supported GNU provider instead of vulnerable rust-coreutils.
-RUN apt-get update && apt-get upgrade -y && \
-    apt-get install --no-install-recommends -y \
-            ca-certificates libx265-215 libx264-165 libpng16-16t64 libfreetype6 libssl3t64 xz-utils libdav1d7 wget && \
-    apt-get install -y --no-install-recommends --allow-remove-essential \
-        coreutils-from-gnu coreutils-from-uutils- rust-coreutils- && \
-    rm -fr /var/lib/apt/lists/*
+RUN for i in 1 2 3; do \
+      rm -rf /var/lib/apt/lists/* && \
+      apt-get update && apt-get upgrade -y && \
+      apt-get install --no-install-recommends -y \
+              ca-certificates libx265-215 libx264-165 libpng16-16t64 libfreetype6 libssl3t64 xz-utils libdav1d7 wget && \
+      apt-get install -y --no-install-recommends --allow-remove-essential \
+          coreutils-from-gnu coreutils-from-uutils- rust-coreutils- && \
+      rm -rf /var/lib/apt/lists/* && break; \
+      [ "$i" -eq 3 ] && exit 1; \
+      echo "apt attempt $i failed, retrying in 10s..." >&2; sleep 10; \
+    done
 COPY --from=builder /opt/cvision /opt/cvision
 COPY files/cvision.conf /etc/ld.so.conf.d
 COPY files/test.sh /test.sh
